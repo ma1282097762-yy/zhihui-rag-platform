@@ -5,7 +5,6 @@ import { AppsPage } from './pages/AppsPage';
 import { ChatRunPage } from './pages/ChatRunPage';
 import { EvaluationSetsPage } from './pages/EvaluationSetsPage';
 import { ImportWizardPage } from './pages/ImportWizardPage';
-import { InsightsPage } from './pages/InsightsPage';
 import { KnowledgeDetailPage } from './pages/KnowledgeDetailPage';
 import { KnowledgeListPage } from './pages/KnowledgeListPage';
 import { ObservabilityPage } from './pages/ObservabilityPage';
@@ -24,7 +23,8 @@ export function App() {
       <Route path="/knowledge/:kbId/import" element={<Shell><ImportWizardPage /></Shell>} />
       <Route path="/knowledge/:kbId/*" element={<Shell><KnowledgeDetailPage /></Shell>} />
       <Route path="/tools" element={<Shell><ToolsPage /></Shell>} />
-      <Route path="/insights" element={<Shell><InsightsPage /></Shell>} />
+      {/* 原「看板」并入 可观测 → 回答质量 */}
+      <Route path="/insights" element={<Navigate to="/observability?view=quality" replace />} />
       <Route path="/observability" element={<Shell><ObservabilityPage /></Shell>} />
       <Route path="/evaluation-sets" element={<Shell><EvaluationSetsPage /></Shell>} />
       <Route path="/settings" element={<Shell><SettingsPage /></Shell>} />

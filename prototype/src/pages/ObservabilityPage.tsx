@@ -1,25 +1,31 @@
 import {
-  Activity, AlertTriangle, ArrowRight, Bot, Braces, CheckCircle2, ChevronRight, CircleDollarSign, ClipboardCheck, Clock3,
-  Database, Eye, FileWarning, Gauge, Layers3, MessageSquareText, PlayCircle, RefreshCw, Search, ShieldAlert,
+  Activity, AlertTriangle, BellRing, ListTodo, Rocket, ArrowRight, Bot, Braces, CheckCircle2, ChevronRight, CircleDollarSign, ClipboardCheck, Clock3,
+  Database, Eye, Gauge, Layers3, MessageSquareText, PlayCircle, RefreshCw, Search, ShieldAlert,
   Sparkles, ThumbsDown, ThumbsUp, Wrench, XCircle,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Dev, Drawer, Field, Modal, Tag, useToast } from '../components/ui';
 import { addConversationsToEvaluationSet, getEvaluationState, type CaseType } from '../data/evaluation';
+import { issuesWithProgress, saveIssueProgress, type IssueProgress } from '../data/issues';
+import { AlertsView, InboxView, IssueDrawer, QualityView, ReleasesView, TraceDiagnosisCard, type OpsView } from './ObservabilityOpsViews';
 import {
   AGENT_TRACES, BUILD_JOBS, CONVERSATIONS, COST_BY_APP, COST_BY_MODEL, DAILY_COST,
   type AgentTrace, type BuildJob, type ConversationLog, type RunStatus, type SpanKind, type TraceSpan,
 } from '../data/observability';
 
-type ViewKey = 'overview' | 'knowledge' | 'agents' | 'conversations' | 'billing';
+type ViewKey = OpsView | 'agents' | 'conversations' | 'billing';
 
-const VIEWS: { key: ViewKey; name: string; icon: typeof Activity }[] = [
-  { key: 'overview', name: '总览', icon: Activity },
-  { key: 'knowledge', name: '知识构建', icon: Database },
-  { key: 'agents', name: 'Agent 运行', icon: Bot },
-  { key: 'conversations', name: '对话日志', icon: MessageSquareText },
-  { key: 'billing', name: '用量与费用', icon: CircleDollarSign },
+// 前三个是交付工程师每天的工作入口；后面是需要深挖时的明细
+const VIEWS: { key: ViewKey; name: string; icon: typeof Activity; group?: 'detail' }[] = [
+  { key: 'inbox', name: '今日待办', icon: ListTodo },
+  { key: 'quality', name: '回答质量', icon: Gauge },
+  { key: 'releases', name: '发布监控', icon: Rocket },
+  { key: 'agents', name: '运行 Trace', icon: Bot, group: 'detail' },
+  { key: 'conversations', name: '对话日志', icon: MessageSquareText, group: 'detail' },
+  { key: 'knowledge', name: '知识构建', icon: Database, group: 'detail' },
+  { key: 'billing', name: '用量与费用', icon: CircleDollarSign, group: 'detail' },
+  { key: 'alerts', name: '告警', icon: BellRing, group: 'detail' },
 ];
 
 const STATUS_META: Record<RunStatus, { text: string; tone: string }> = {
@@ -59,13 +65,17 @@ function RunState({ state, label }: { state: AgentTrace['toolState']; label: str
 export function ObservabilityPage() {
   const [params, setParams] = useSearchParams();
   const rawView = params.get('view') as ViewKey | null;
-  const view = VIEWS.some((item) => item.key === rawView) ? rawView! : 'overview';
+  const view = VIEWS.some((item) => item.key === rawView) ? rawView! : 'inbox';
+  const [issues, setIssues] = useState(() => issuesWithProgress());
+  const [issueId, setIssueId] = useState<string | null>(null);
+  const openIssue = (id: string) => { setTrace(null); setIssueId(id); };
+  const updateIssue = (id: string, patch: Partial<IssueProgress>) => { saveIssueProgress(id, patch); setIssues(issuesWithProgress()); };
   const [trace, setTrace] = useState<AgentTrace | null>(null);
   const [job, setJob] = useState<BuildJob | null>(null);
   const [conversation, setConversation] = useState<ConversationLog | null>(null);
   const [caseReturn, setCaseReturn] = useState<{ trace: AgentTrace; type: CaseType } | null>(null);
 
-  const setView = (next: ViewKey) => setParams(next === 'overview' ? {} : { view: next });
+  const setView = (next: ViewKey) => setParams(next === 'inbox' ? {} : { view: next });
   const openTraceById = (id: string) => {
     const found = AGENT_TRACES.find((item) => item.id === id);
     if (found) {
@@ -83,8 +93,8 @@ export function ObservabilityPage() {
     <div className="observability-layout">
       <header className="observability-head">
         <div className="grow">
-          <div className="row" style={{ gap: 9 }}><h1>可观测</h1><Tag tone="orange">原型演示数据</Tag><Dev s="todo" note="需要统一 Trace 与计费事件模型" /></div>
-          <p>从业务异常下钻到单次 Trace，定位知识构建、模型、工具、Skill、上下文和费用问题。</p>
+          <div className="row" style={{ gap: 9 }}><h1>可观测</h1><Tag tone="orange">原型演示数据</Tag><Dev s="partial" note="Trace / 版本 / 反馈已记录" /></div>
+          <p>系统先诊断线上问题，再告诉你下一步做什么；改完用评测验证，通过了才算修好。</p>
         </div>
         <select className="select sm" style={{ width: 160 }} aria-label="环境"><option>生产环境</option><option>测试环境</option></select>
         <select className="select sm" style={{ width: 160 }} aria-label="应用"><option>全部应用</option><option>智能客服助手</option><option>行业研究报告撰写</option></select>
@@ -92,87 +102,32 @@ export function ObservabilityPage() {
       </header>
 
       <nav className="observability-tabs" aria-label="可观测视图">
-        {VIEWS.map(({ key, name, icon: Icon }) => (
-          <button key={key} className={view === key ? 'active' : ''} onClick={() => setView(key)}>
-            <Icon size={15} />{name}
-          </button>
+        {VIEWS.map(({ key, name, icon: Icon, group }, index) => (
+          <span key={key} className="row" style={{ gap: 0 }}>
+            {group && !VIEWS[index - 1]?.group ? <span className="obs-tab-sep">明细</span> : null}
+            <button className={view === key ? 'active' : ''} onClick={() => setView(key)}>
+              <Icon size={15} />{name}{key === 'inbox' ? <span className="obs-tab-count">{issues.filter((item) => item.status === 'todo').length}</span> : null}
+            </button>
+          </span>
         ))}
       </nav>
 
       <div className="observability-content">
-        {view === 'overview' ? <OverviewView setView={setView} onTrace={setTrace} onJob={setJob} /> : null}
+        {view === 'inbox' ? <InboxView issues={issues} setView={setView} onOpen={(issue) => setIssueId(issue.id)} /> : null}
+        {view === 'quality' ? <QualityView onIssue={openIssue} /> : null}
+        {view === 'releases' ? <ReleasesView onIssue={openIssue} /> : null}
+        {view === 'alerts' ? <AlertsView /> : null}
         {view === 'knowledge' ? <KnowledgeView onOpen={setJob} /> : null}
         {view === 'agents' ? <AgentRunsView onOpen={setTrace} /> : null}
         {view === 'conversations' ? <ConversationsView onOpen={setConversation} /> : null}
         {view === 'billing' ? <BillingView /> : null}
       </div>
 
-      <TraceDrawer key={trace?.id ?? 'closed'} trace={trace} onClose={() => setTrace(null)} onReturnCase={startCaseReturn} />
+      <TraceDrawer key={trace?.id ?? 'trace-closed'} trace={trace} onClose={() => setTrace(null)} onReturnCase={startCaseReturn} onIssue={openIssue} />
+      <IssueDrawer key={issueId ?? 'issue-closed'} issue={issues.find((item) => item.id === issueId) ?? null} onClose={() => setIssueId(null)} onUpdate={updateIssue} onTrace={(id) => { setIssueId(null); openTraceById(id); }} />
       <BuildDrawer job={job} onClose={() => setJob(null)} />
       <ConversationDrawer conversation={conversation} onClose={() => setConversation(null)} onTrace={openTraceById} onReturnCase={startCaseReturn} />
-      <CaseReturnModal key={caseReturn ? `${caseReturn.trace.id}-${caseReturn.type}` : 'closed'} value={caseReturn} onClose={() => setCaseReturn(null)} />
-    </div>
-  );
-}
-
-function OverviewView({ setView, onTrace, onJob }: { setView: (view: ViewKey) => void; onTrace: (trace: AgentTrace) => void; onJob: (job: BuildJob) => void }) {
-  const latest = AGENT_TRACES.slice(0, 5);
-  return (
-    <div className="col" style={{ gap: 16 }}>
-      <div className="grid observability-stats">
-        {[
-          { icon: CheckCircle2, label: '运行成功率', value: '97.6%', meta: '较昨日 -0.8pt', tone: 'warn' },
-          { icon: Gauge, label: 'P95 延迟', value: '4.82s', meta: '目标 < 5s', tone: 'ok' },
-          { icon: AlertTriangle, label: '异常运行', value: '18', meta: '失败 7 · 部分成功 11', tone: 'bad' },
-          { icon: CircleDollarSign, label: '今日费用', value: '¥632.14', meta: '较 7 日均值 +38%', tone: 'warn' },
-          { icon: Layers3, label: '知识构建成功率', value: '94.1%', meta: '1 个失败 · 1 个部分成功', tone: 'warn' },
-        ].map(({ icon: Icon, label, value, meta, tone }) => (
-          <div className="card stat" key={label}>
-            <div className="label"><Icon size={15} />{label}</div>
-            <div className="value">{value}</div>
-            <div className={`observability-meta ${tone}`}>{meta}</div>
-          </div>
-        ))}
-      </div>
-
-      <div className="grid observability-main-grid">
-        <section className="card pad">
-          <div className="row section-row"><div><strong>需要处理</strong><div className="faint">按对业务和费用的影响排序</div></div><span className="grow" /><button className="btn sm ghost" onClick={() => setView('agents')}>查看全部<ArrowRight size={13} /></button></div>
-          <button className="incident-row high" onClick={() => onTrace(AGENT_TRACES[2])}>
-            <span className="incident-icon"><XCircle size={17} /></span>
-            <span className="grow"><strong>行业报告运行失败</strong><small>联网搜索限流，重试后在质量门禁终止</small></span>
-            <span><Tag tone="red">影响 1 次运行</Tag><small>{money(1.284)} 已消耗</small></span><ChevronRight size={16} />
-          </button>
-          <button className="incident-row medium" onClick={() => onJob(BUILD_JOBS[1])}>
-            <span className="incident-icon"><FileWarning size={17} /></span>
-            <span className="grow"><strong>知识构建卡在 Embedding</strong><small>提供商连续返回 429，可从失败步骤重试</small></span>
-            <span><Tag tone="orange">248 个分块</Tag><small>09:42 开始</small></span><ChevronRight size={16} />
-          </button>
-          <button className="incident-row medium" onClick={() => onTrace(AGENT_TRACES[1])}>
-            <span className="incident-icon"><Braces size={17} /></span>
-            <span className="grow"><strong>策略 Skill 加载超时</strong><small>已降级使用主提示词，最终回复成功</small></span>
-            <span><Tag tone="orange">部分成功</Tag><small>需检查 Skill</small></span><ChevronRight size={16} />
-          </button>
-        </section>
-
-        <section className="card pad">
-          <div className="row section-row"><div><strong>运行状态分布</strong><div className="faint">最近 24 小时 · 12,408 次</div></div></div>
-          <div className="status-donut" aria-label="成功 97.6%，部分成功 1.5%，失败 0.6%，运行中 0.3%">
-            <div><strong>97.6%</strong><span>成功</span></div>
-          </div>
-          <div className="legend-grid">
-            <span><i className="green" />成功 <strong>12,110</strong></span>
-            <span><i className="orange" />部分成功 <strong>183</strong></span>
-            <span><i className="red" />失败/超时 <strong>78</strong></span>
-            <span><i className="blue" />运行中 <strong>37</strong></span>
-          </div>
-        </section>
-      </div>
-
-      <section className="card pad">
-        <div className="row section-row"><div><strong>最近 Trace</strong><div className="faint">一次输入到最终输出的完整调用链</div></div><span className="grow" /><button className="btn sm ghost" onClick={() => setView('agents')}>查看 Agent 运行<ArrowRight size={13} /></button></div>
-        <TraceTable traces={latest} onOpen={onTrace} compact />
-      </section>
+      <CaseReturnModal key={caseReturn ? `${caseReturn.trace.id}-${caseReturn.type}` : 'case-closed'} value={caseReturn} onClose={() => setCaseReturn(null)} />
     </div>
   );
 }
@@ -239,7 +194,7 @@ function AgentRunsView({ onOpen }: { onOpen: (trace: AgentTrace) => void }) {
   const traces = filter === 'issues' ? AGENT_TRACES.filter((item) => !['success', 'running'].includes(item.status)) : AGENT_TRACES;
   return (
     <div className="col" style={{ gap: 16 }}>
-      <div className="view-title"><div><h2>Agent 运行</h2><p>以单次输入输出为单位查看模型、工具、Skill、上下文、Token 与 Harness 状态。</p></div><span className="grow" /><button className="btn"><Eye size={14} />字段脱敏规则</button></div>
+      <div className="view-title"><div><h2>运行 Trace</h2><p>以单次输入输出为单位查看模型、工具、Skill、上下文、Token 与 Harness 状态；点开任一条先看「诊断解读」。</p></div><span className="grow" /><button className="btn"><Eye size={14} />字段脱敏规则</button></div>
       <div className="row filter-bar wrap">
         <div className="seg"><button className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>全部运行</button><button className={filter === 'issues' ? 'active' : ''} onClick={() => setFilter('issues')}>仅异常</button></div>
         <select className="select sm" style={{ width: 160 }}><option>全部应用</option><option>智能客服助手</option><option>行业研究报告撰写</option></select>
@@ -393,13 +348,14 @@ function codeExplanation(span: TraceSpan) {
   return ['Harness 在节点前后执行权限、Token、超时、重试和输出校验。', '达到阈值时会生成异常事件，并决定继续、降级或终止。', common];
 }
 
-function TraceDrawer({ trace, onClose, onReturnCase }: { trace: AgentTrace | null; onClose: () => void; onReturnCase: (trace: AgentTrace, type: CaseType) => void }) {
+function TraceDrawer({ trace, onClose, onReturnCase, onIssue }: { trace: AgentTrace | null; onClose: () => void; onReturnCase: (trace: AgentTrace, type: CaseType) => void; onIssue: (id: string) => void }) {
   if (!trace) return null;
   const contextPct = (trace.context.used / trace.context.limit) * 100;
   const plan = explicitPlan(trace);
   return (
     <Drawer wide open title={<div className="row"><StatusTag status={trace.status} /><span>Trace 详情</span><code>{trace.id}</code></div>} onClose={onClose}>
       <div className="trace-drawer">
+        <TraceDiagnosisCard traceId={trace.id} onIssue={onIssue} />
         <div className="trace-summary-grid">
           <div><span>应用 / 版本</span><strong>{trace.app} · {trace.version}</strong></div>
           <div><span>模型</span><strong>{trace.model}</strong></div>
