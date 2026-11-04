@@ -1,11 +1,12 @@
 import {
   ArrowRight, CheckCircle2, ClipboardCheck, CopyPlus, Filter, FolderPlus, MessageSquareText, Plus, Search,
-  FlaskConical, Scale, ShieldAlert, Sparkles, ThumbsDown, ThumbsUp, Wrench,
+  FlaskConical, LayoutGrid, Scale, ShieldAlert, Sparkles, ThumbsDown, ThumbsUp, Wrench,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Dev, Drawer, Field, Modal, Tag, useToast } from '../components/ui';
 import { ExperimentsView, GradersView, SkillTestsView } from './EvalLabViews';
+import { EvalCenterView, RagReport, RagWizard } from './RagEvalViews';
 import {
   createEvaluationSet, getEvaluationState, moveEvaluationCases, updateEvaluationCase,
   type EvaluationCase, type EvaluationSet,
@@ -14,24 +15,36 @@ import {
 type CaseFilter = 'all' | 'good' | 'bad' | 'needs_standard';
 
 const VIEWS = [
+  { key: 'center', name: '评测中心', icon: LayoutGrid },
   { key: 'sets', name: '评测集', icon: ClipboardCheck },
-  { key: 'experiments', name: '对比实验', icon: FlaskConical },
+  { key: 'experiments', name: '实验与报告', icon: FlaskConical },
   { key: 'graders', name: '评测器', icon: Scale },
   { key: 'skills', name: 'Skill 单测', icon: Wrench },
 ] as const;
-type ViewKey = (typeof VIEWS)[number]['key'];
+type ViewKey = (typeof VIEWS)[number]['key'] | 'rag-new' | 'rag-report';
 
-/** 评测：评测集（Case 资产）→ 对比实验（模型 / 提示词 / Skill / Agent）→ 评测器（怎样算通过）→ Skill 单测（工具本身是否正常）。 */
+/**
+ * 评测：评测中心（按「想评测什么」选方案）→ 评测集 → 实验与报告 → 评测器 → Skill 单测。
+ * RAG 评测的向导与报告是评测中心 / 实验与报告下的子页面。
+ */
 export function EvaluationSetsPage() {
   const [params, setParams] = useSearchParams();
-  const view = (VIEWS.some((item) => item.key === params.get('view')) ? params.get('view') : 'sets') as ViewKey;
+  const raw = params.get('view');
+  const view = (raw === 'rag-new' || raw === 'rag-report' || VIEWS.some((item) => item.key === raw) ? raw : 'center') as ViewKey;
+  const activeTab = view === 'rag-new' ? 'center' : view === 'rag-report' ? 'experiments' : view;
   return (
     <div className="eval-page">
       <div className="row" style={{ marginBottom: 6 }}><h1 style={{ fontSize: 20, fontWeight: 650 }}>评测</h1><Tag tone="orange">原型演示数据</Tag><Dev s="partial" note="评测集与规则判定已有" /></div>
       <nav className="lab-tabs" aria-label="评测视图">
-        {VIEWS.map(({ key, name, icon: Icon }) => <button key={key} className={view === key ? 'active' : ''} onClick={() => setParams(key === 'sets' ? {} : { view: key })}><Icon size={15} />{name}</button>)}
+        {VIEWS.map(({ key, name, icon: Icon }) => <button key={key} className={activeTab === key ? 'active' : ''} onClick={() => setParams(key === 'center' ? {} : { view: key })}><Icon size={15} />{name}</button>)}
       </nav>
-      {view === 'sets' ? <SetsView /> : view === 'experiments' ? <ExperimentsView /> : view === 'graders' ? <GradersView /> : <SkillTestsView />}
+      {view === 'center' ? <EvalCenterView /> : null}
+      {view === 'rag-new' ? <RagWizard key={params.get('app') ?? 'default'} /> : null}
+      {view === 'rag-report' ? <RagReport runId={params.get('run') ?? ''} /> : null}
+      {view === 'sets' ? <SetsView /> : null}
+      {view === 'experiments' ? <ExperimentsView key={params.get('new') ?? 'list'} /> : null}
+      {view === 'graders' ? <GradersView /> : null}
+      {view === 'skills' ? <SkillTestsView /> : null}
     </div>
   );
 }

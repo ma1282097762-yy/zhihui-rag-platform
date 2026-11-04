@@ -1,5 +1,5 @@
 import {
-  ArrowLeft, Bot, BrainCircuit, Check, CheckCircle2, ChevronRight, CircleAlert, Cpu, FlaskConical, Gauge, Headset, MessageSquareText,
+  ArrowLeft, Bot, BrainCircuit, Check, CheckCircle2, ChevronRight, CircleAlert, Cpu, Database, FlaskConical, Gauge, Headset, MessageSquareText,
   Play, Plus, Route, Scale, ShieldCheck, Sparkles, TriangleAlert, Wrench, X, XCircle, type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -10,6 +10,7 @@ import {
   type CaseRow, type CellResult, type Experiment, type Grader, type TargetKind, type TrajectoryStep, type Variant,
 } from '../data/experiments';
 import { MODELS, TOOLS } from '../data/mock';
+import { RAG_RUNS } from '../data/ragEval';
 
 const TARGET_ICON: Record<TargetKind, LucideIcon> = { model: Cpu, prompt: MessageSquareText, skill: Wrench, agent: Bot };
 const STEP_ICON: Record<TrajectoryStep['kind'], LucideIcon> = { retrieval: FlaskConical, tool: Wrench, handoff: Headset, model: BrainCircuit, confirm: ShieldCheck };
@@ -36,7 +37,8 @@ function Runs({ runs }: { runs: boolean[] }) {
 export function ExperimentsView() {
   const [params, setParams] = useSearchParams();
   const [experiments, setExperiments] = useState<Experiment[]>(EXPERIMENTS);
-  const [creating, setCreating] = useState(false);
+  const presetTarget = (['model', 'prompt', 'skill', 'agent'] as const).find((key) => key === params.get('new'));
+  const [creating, setCreating] = useState(!!presetTarget);
   const openId = params.get('exp');
   const open = experiments.find((item) => item.id === openId);
   const go = (id: string | null) => setParams(id ? { view: 'experiments', exp: id } : { view: 'experiments' });
@@ -60,7 +62,7 @@ export function ExperimentsView() {
     <div className="lab-view">
       <div className="lab-intro">
         <div className="grow">
-          <h2>对比实验 <Dev s="todo" note="实验 + 变体 + 重复运行" /></h2>
+          <h2>实验与报告 <Dev s="todo" note="实验 + 变体 + 重复运行" /></h2>
           <p>同一个评测集 × 多个配置变体，回答「换模型值不值」「改提示词有没有改坏」「新 Skill 能不能替换」「Agent 是否按规矩做事」。</p>
         </div>
         <button className="btn primary" onClick={() => setCreating(true)}><Plus size={15} />新建实验</button>
@@ -74,7 +76,17 @@ export function ExperimentsView() {
       <div className="card table-scroll">
         <table className="table">
           <thead><tr><th>实验</th><th>评测对象</th><th>变体</th><th>评测集 · 规模</th><th>结论</th><th>状态</th><th>创建</th></tr></thead>
-          <tbody>{experiments.map((item) => (
+          <tbody>{RAG_RUNS.map((run) => (
+            <tr key={run.id} className="clickable" onClick={() => setParams({ view: 'rag-report', run: run.id })}>
+              <td><strong>{run.app} · 知识库体检与配置对比</strong><div className="faint">{run.app}</div></td>
+              <td><span className="tag" style={{ color: '#12b76a', borderColor: '#12b76a33', background: '#12b76a0f' }}><Database size={12} />RAG</span></td>
+              <td>{run.variants.length} 个<div className="faint ellipsis" style={{ maxWidth: 200 }}>{run.variants.map((variant) => variant.name.split('：')[0]).join(' / ')}</div></td>
+              <td>{run.dataset}<div className="faint">{run.total} 题 · 检索标注</div></td>
+              <td style={{ maxWidth: 280 }}><span className={`lab-verdict-inline ${run.verdict.tone}`}>{run.verdict.title}</span></td>
+              <td><Tag tone="green"><CheckCircle2 size={12} />已完成</Tag></td>
+              <td className="faint">{run.createdAt}<div>{run.owner}</div></td>
+            </tr>
+          ))}{experiments.map((item) => (
             <tr key={item.id} className="clickable" onClick={() => go(item.id)}>
               <td><strong>{item.name}</strong><div className="faint">{item.app}</div></td>
               <td><TargetTag target={item.target} /></td>
@@ -87,7 +99,7 @@ export function ExperimentsView() {
           ))}</tbody>
         </table>
       </div>
-      <NewExperimentModal open={creating} onClose={() => setCreating(false)} onCreate={(exp) => { setExperiments((list) => [exp, ...list]); setCreating(false); go(exp.id); }} />
+      <NewExperimentModal open={creating} initialTarget={presetTarget} onClose={() => { setCreating(false); if (presetTarget) go(null); }} onCreate={(exp) => { setExperiments((list) => [exp, ...list]); setCreating(false); go(exp.id); }} />
     </div>
   );
 }
@@ -280,7 +292,7 @@ const SETS = ['智能客服 · 线上回流集（36 条）', '客服 Agent 轨�
 
 interface DraftVariant { id: string; name: string; changes: Array<{ field: string; to: string }> }
 
-function NewExperimentModal({ open, onClose, onCreate }: { open: boolean; onClose: () => void; onCreate: (exp: Experiment) => void }) {
+function NewExperimentModal({ open, initialTarget, onClose, onCreate }: { open: boolean; initialTarget?: TargetKind; onClose: () => void; onCreate: (exp: Experiment) => void }) {
   const [step, setStep] = useState(1);
   const [target, setTarget] = useState<TargetKind>('model');
   const [app, setApp] = useState(APPS[0]);
@@ -290,7 +302,7 @@ function NewExperimentModal({ open, onClose, onCreate }: { open: boolean; onClos
   const [repeats, setRepeats] = useState(3);
   const [mock, setMock] = useState(true);
 
-  useEffect(() => { if (open) { setStep(1); setTarget('model'); setVariants([]); setRepeats(3); setMock(true); } }, [open]);
+  useEffect(() => { if (open) { setStep(1); setTarget(initialTarget ?? 'model'); setVariants([]); setRepeats(3); setMock(true); } }, [open, initialTarget]);
   useEffect(() => {
     // 切换评测对象时给一个合理的默认变体与评测器
     const defaults: Record<TargetKind, DraftVariant> = {

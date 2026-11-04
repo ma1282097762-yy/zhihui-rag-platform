@@ -66,7 +66,7 @@ export const ISSUES: Issue[] = [
       { input: '买了延保，电池坏了管不管', output: '已为您转接人工客服。', note: '转人工' },
     ],
     checks: [
-      { label: '知识库里有没有相关内容', ok: true, evidence: '全文搜索「延保」命中《延保服务说明.pdf》第 3、4 页' },
+      { label: '知识库里有没有相关内容', ok: true, evidence: '全文搜索「延保」命中《保修条款汇编.pdf》第 3、4 页' },
       { label: '检索分数是否过了阈值', ok: false, evidence: '向量检索最高分 0.28，应用阈值 0.35，相关分块全部被过滤' },
       { label: '切块是否合理', ok: false, evidence: '该文件按页切分，第 3 页同时包含延保、以旧换新、发票三个主题，语义被稀释' },
       { label: '是否只影响少数用户', ok: false, evidence: '19 位不同用户，近 3 天持续上升' },
