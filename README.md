@@ -1,4 +1,8 @@
-# 知汇 · RAG 应用中台
+<div align="center">
+  <img src="docs/brand/zhihui-mark.svg" width="88" height="88" alt="知汇标志" />
+  <h1>知汇 · RAG 应用中台</h1>
+  <p>从企业文档到知识问答，覆盖检索、应用调试、评测与运行观测。</p>
+</div>
 
 知汇是面向企业知识问答与 AI 应用交付的工作台。导入文档后可以预览分块、测试召回，配置模型和提示词，调试并发布应用。评测与运行记录帮助团队追踪回答质量和调用费用。
 
@@ -30,9 +34,17 @@ python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
 
 另开终端在项目根目录运行 `npm run dev`，访问 http://127.0.0.1:4173 。模型对话、语义检索等功能需要配置相应服务。接口文档位于 http://127.0.0.1:8000/docs 。
 
-## 来源与贡献
+## 贡献者
 
-本仓库 Fork 自 [chusimin/zhishu-rag-platform](https://github.com/chusimin/zhishu-rag-platform)，保留上游提交历史。知汇在其基础上进行品牌调整、本地运行适配、账号设置与界面联调。原项目说明见 [UPSTREAM_README.md](UPSTREAM_README.md)。贡献者以仓库实际提交记录为准。
+[**@ma1282097762-yy**](https://github.com/ma1282097762-yy) · 项目维护与本地适配
+
+项目维护与本地适配由 [@ma1282097762-yy](https://github.com/ma1282097762-yy) 完成，包括知汇品牌调整、运行环境适配、账号设置功能及前后端联调。
+
+## 来源与致谢
+
+知汇基于 [chusimin/zhishu-rag-platform](https://github.com/chusimin/zhishu-rag-platform) 的前后端源码演进。感谢上游作者提供知识库、应用编排、评测和运行观测的基础实现。本仓库保留 Fork 关系与上游提交历史，原项目资料见 [UPSTREAM_README.md](UPSTREAM_README.md)。
+
+上游源码的再发布许可需由权利方确认。各项贡献以 GitHub 提交记录为准。
 
 ## 测试
 
