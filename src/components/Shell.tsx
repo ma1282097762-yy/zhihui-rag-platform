@@ -47,7 +47,7 @@ export function Shell({ children }: PropsWithChildren) {
   return (
     <div className="shell">
       <nav className="nav" aria-label="主导航">
-        <div className="nav-logo" title="知汇 AI 应用中台">汇</div>
+        <div className="nav-brand" title="知汇 AI 应用中台"><div className="nav-logo" aria-hidden="true">汇</div><span>知汇</span></div>
         {NAV.filter((item) => item.roles.includes(role)).map(({ to, label, icon: Icon }) => (
           <NavLink key={to} to={to} className={() => `nav-item ${pathname.startsWith(to) || (to === '/workbench' && pathname.startsWith('/chat/')) ? 'active' : ''}`}>
             <Icon size={20} aria-hidden="true" /><span>{label}</span>
