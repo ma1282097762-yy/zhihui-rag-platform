@@ -34,12 +34,6 @@ python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
 
 另开终端在项目根目录运行 `npm run dev`，访问 http://127.0.0.1:4173 。模型对话、语义检索等功能需要配置相应服务。接口文档位于 http://127.0.0.1:8000/docs 。
 
-## 贡献者
-
-[**@ma1282097762-yy**](https://github.com/ma1282097762-yy) · 项目维护与本地适配
-
-项目维护与本地适配由 [@ma1282097762-yy](https://github.com/ma1282097762-yy) 完成，包括知汇品牌调整、运行环境适配、账号设置功能及前后端联调。
-
 ## 来源与致谢
 
 知汇基于 [chusimin/zhishu-rag-platform](https://github.com/chusimin/zhishu-rag-platform) 的前后端源码演进。感谢上游作者提供知识库、应用编排、评测和运行观测的基础实现。本仓库保留 Fork 关系与上游提交历史，原项目资料见 [UPSTREAM_README.md](UPSTREAM_README.md)。
