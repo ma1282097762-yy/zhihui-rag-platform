@@ -199,7 +199,7 @@ export function AppConfigForm({ manifest, patch, templates, models, knowledge, t
             return (
               <div key={id} className="row" style={{ border: '1px solid var(--border)', borderRadius: 8, padding: '8px 10px' }}>
                 <span className="avatar-tile sm" style={{ background: '#12b76a' }}><Database size={14} /></span>
-                <span className="grow">{kb ? <Link to={`/knowledge/${id}`}>{kb.name}</Link> : '已删除的知识库'}<span className="faint"> · {kb?.chunk_count ?? 0} 块</span></span>
+                <span className="grow">{kb ? <Link to={`/knowledge/${id}`}>{kb.name}</Link> : '已删除的知识库'}<span className="faint"> · {kb?.total_chunk_count ?? kb?.chunk_count ?? 0} 块</span></span>
                 <button type="button" className="btn ghost sm icon" aria-label="移除知识库" onClick={() => patch({ knowledge_base_ids: manifest.knowledge_base_ids.filter((item) => item !== id) })}><X size={14} /></button>
               </div>
             );
@@ -288,7 +288,7 @@ export function AppConfigForm({ manifest, patch, templates, models, knowledge, t
             return (
               <button type="button" key={kb.id} className={`method-card ${on ? 'active' : ''}`} style={{ alignItems: 'center' }} onClick={() => patch({ knowledge_base_ids: on ? manifest.knowledge_base_ids.filter((item) => item !== kb.id) : [...manifest.knowledge_base_ids, kb.id] })}>
                 <span className="avatar-tile sm" style={{ background: '#12b76a' }}><Database size={14} /></span>
-                <div className="grow"><h4>{kb.name}</h4><p>{kb.description || '暂无简介'} · {kb.file_count} 个文件 · {kb.chunk_count} 块{kb.embedding_model_id ? '' : ' · 仅支持全文检索'}</p></div>
+                <div className="grow"><h4>{kb.name}</h4><p>{kb.description || '暂无简介'} · {kb.file_count} 个文件 · {kb.total_chunk_count ?? kb.chunk_count} 块{kb.embedding_model_id ? '' : ' · 仅支持全文检索'}</p></div>
                 {on ? <Tag tone="blue">已选</Tag> : null}
               </button>
             );

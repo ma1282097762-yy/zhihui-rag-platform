@@ -188,6 +188,7 @@ class KnowledgeBaseResponse(ORMModel):
     metadata_llm_model_id: str | None
     file_count: int = 0
     chunk_count: int = 0
+    total_chunk_count: int = 0
     created_at: datetime
     updated_at: datetime
 

@@ -43,7 +43,7 @@ export function KnowledgeDetailPage() {
     <div className="sub-layout">
       <aside className="sub-side">
         <Link className="back" to="/knowledge"><ArrowLeft size={14} />全部知识库</Link>
-        <div style={{ padding: '0 6px 14px' }}><strong style={{ display: 'block' }}>{kb.name}</strong><span className="faint">{kb.file_count} 个文件 · {kb.chunk_count.toLocaleString()} 个分块</span></div>
+        <div style={{ padding: '0 6px 14px' }}><strong style={{ display: 'block' }}>{kb.name}</strong><span className="faint">{kb.file_count} 个文件 · {(kb.total_chunk_count ?? kb.chunk_count).toLocaleString()} 个分块<br />{kb.chunk_count.toLocaleString()} 个已向量化</span></div>
         <NavLink end to={base} className={({ isActive }) => `sub-link ${isActive ? 'active' : ''}`}><FileText size={16} />数据集</NavLink>
         <NavLink to={`${base}/search`} className={({ isActive }) => `sub-link ${isActive ? 'active' : ''}`}><FlaskConical size={16} />检索测试</NavLink>
         <NavLink to={`${base}/settings`} className={({ isActive }) => `sub-link ${isActive ? 'active' : ''}`}><Settings2 size={16} />配置</NavLink>

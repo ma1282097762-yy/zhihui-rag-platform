@@ -14,6 +14,11 @@ backend/**/*.py[cod]
 # Runtime data and secrets
 .env
 backend/.env
+.publish/
+.coverage
+.ruff_cache/
+vite.config.js
+vite.config.d.ts
 backend/data/
 backend/*.db
 backend/*.sqlite*
@@ -24,3 +29,17 @@ backend/*.sqlite*
 .ccgui/
 prototype/node_modules/
 .gstack/
+
+# Local migration, runtime and credential files
+backend/.venv-v2/
+data/
+backend/data/
+.env
+.env.local
+backend/.env
+
+# Generated local tooling files
+vite.config.js
+vite.config.d.ts
+.coverage
+.ruff_cache/

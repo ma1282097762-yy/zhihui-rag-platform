@@ -150,8 +150,14 @@ async def serialize_kb(session: AsyncSession, knowledge_base: KnowledgeBase) -> 
             DocumentChunk.embedding.is_not(None),
         )
     )
+    total_chunk_count = await session.scalar(
+        select(func.count()).select_from(DocumentChunk).where(
+            DocumentChunk.knowledge_base_id == knowledge_base.id,
+        )
+    )
     return KnowledgeBaseResponse.model_validate(knowledge_base).model_copy(
-        update={"file_count": file_count or 0, "chunk_count": chunk_count or 0}
+        update={"file_count": file_count or 0, "chunk_count": chunk_count or 0,
+                "total_chunk_count": total_chunk_count or 0}
     )
 
 

@@ -4,8 +4,9 @@ from datetime import UTC, datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SecretStr, field_validator
 from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...db import get_session
@@ -40,6 +41,21 @@ class UserCreate(BaseModel):
 class WorkspaceCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     slug: str = Field(min_length=2, max_length=80, pattern=r"^[a-z0-9][a-z0-9-]*$")
+
+
+class CredentialsUpdate(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+    current_password: SecretStr
+    new_password: SecretStr | None = None
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        import re
+        value = value.strip().lower()
+        if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", value):
+            raise ValueError("请输入有效的登录邮箱")
+        return value
 
 
 class ApiClientCreate(BaseModel):
@@ -113,6 +129,43 @@ async def me(context: AuthContext = Depends(get_auth_context), session: AsyncSes
         raise HTTPException(status_code=404, detail="用户不存在")
     memberships = list(await session.scalars(select(Membership).where(Membership.user_id == user.id)))
     return {"auth_type": "session", "role": context.role, "workspace_id": context.workspace_id, "user": user_payload(user, memberships)}
+
+
+@router.put("/me/credentials", status_code=204)
+async def update_own_credentials(
+    payload: CredentialsUpdate,
+    context: AuthContext = Depends(get_auth_context),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    if context.auth_type != "session" or not context.user_id:
+        raise HTTPException(status_code=403, detail="请使用账号密码登录后修改")
+    user = await session.get(User, context.user_id)
+    if not user or not user.is_active:
+        raise HTTPException(status_code=403, detail="账号不可用")
+    if not verify_password(payload.current_password.get_secret_value(), user.password_hash):
+        raise HTTPException(status_code=400, detail="当前密码不正确")
+    password = payload.new_password.get_secret_value() if payload.new_password is not None else None
+    if password is not None and not 8 <= len(password) <= 256:
+        raise HTTPException(status_code=400, detail="新密码长度需为 8–256 位")
+    existing = await session.scalar(select(User).where(User.email == payload.email, User.id != user.id))
+    if existing:
+        raise HTTPException(status_code=409, detail="该邮箱已被使用")
+    email_changed = user.email != payload.email
+    if not email_changed and password is None:
+        raise HTTPException(status_code=400, detail="请修改邮箱或填写新密码")
+    user.email = payload.email
+    if password is not None:
+        user.password_hash = hash_password(password)
+    await session.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
+    session.add(AuditEvent(workspace_id=context.workspace_id, actor_id=user.id,
+        action="account.credentials_updated", resource_type="user", resource_id=user.id,
+        detail={"email_changed": email_changed, "password_changed": password is not None}))
+    try:
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        raise HTTPException(status_code=409, detail="该邮箱已被使用") from exc
+    return Response(status_code=204)
 
 
 @router.get("/workspaces")

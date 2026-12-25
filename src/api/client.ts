@@ -139,6 +139,7 @@ export interface ApiKnowledgeBase {
   metadata_llm_model_id: string | null;
   file_count: number;
   chunk_count: number;
+  total_chunk_count?: number;
   created_at: string;
   updated_at: string;
 }

@@ -94,7 +94,7 @@ export function KnowledgeListPage() {
             <p className="muted clamp-2" style={{ fontSize: 13, marginTop: 10, minHeight: 42 }}>{kb.description || '暂无简介'}</p>
             <div className="row" style={{ marginTop: 12, gap: 16, fontSize: 13 }}>
               <span><strong>{kb.file_count}</strong> <span className="faint">个文件</span></span>
-              <span><strong>{kb.chunk_count.toLocaleString()}</strong> <span className="faint">个分块</span></span>
+              <span><strong>{(kb.total_chunk_count ?? kb.chunk_count).toLocaleString()}</strong> <span className="faint">个分块</span></span>
               <span className="grow" />
               <span className="faint">{formatTime(kb.updated_at)}</span>
             </div>

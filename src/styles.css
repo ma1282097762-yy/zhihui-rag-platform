@@ -1,4 +1,4 @@
-/* 知枢原型 · 设计 token（对标 FastGPT / Dify 的浅色工作台） */
+/* 知汇原型 · 设计 token（对标 FastGPT / Dify 的浅色工作台） */
 :root {
   --primary: #3370ff;
   --primary-hover: #2b5fd9;
@@ -602,6 +602,8 @@ code, .mono { font-family: 'SF Mono', Menlo, Consolas, monospace; font-size: 12p
   .page { padding: 16px; }
   .sub-layout { flex-direction: column; }
   .sub-side { width: 100% !important; flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--border); padding: 8px; }
+  .chat-run-layout > .sub-side { flex-direction: column; flex: none; max-height: 200px; overflow: auto; }
+  .chat-run-layout > .sub-side > p { display: none; }
   .grid.c2, .grid.c3, .grid.c4 { grid-template-columns: 1fr; }
   .page-head { flex-wrap: wrap; }
 }

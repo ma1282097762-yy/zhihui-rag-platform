@@ -1,12 +1,13 @@
 import { Copy, KeyRound, Plus, Trash2, Users } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { apiFetch, errorMessage } from '../api/client';
+import { setAccessToken } from '../api/auth';
 import { useAuth } from '../auth';
 import { ConfirmModal, Empty, Field, Loading, Modal, Notice, Spinner, Tag, formatTime, useToast } from '../components/ui';
 import type { Role } from '../types';
 
-type Tab = 'members' | 'tokens';
+type Tab = 'members' | 'tokens' | 'account';
 type Member = { id: string; email: string; display_name: string; is_active: boolean; role: Role; joined_at: string };
 type ApiClientItem = { id: string; name: string; role: 'admin' | 'manager'; scopes: string[]; last_used_at: string | null };
 
@@ -18,17 +19,52 @@ const SCOPES: Array<[string, string]> = [
 
 export function SettingsPage() {
   const [params, setParams] = useSearchParams();
-  const tab: Tab = params.get('tab') === 'tokens' ? 'tokens' : 'members';
+  const tab: Tab = params.get('tab') === 'account' ? 'account' : params.get('tab') === 'tokens' ? 'tokens' : 'members';
   return (
     <div className="page" style={{ maxWidth: 1080 }}>
       <div className="page-head"><div className="grow"><h1>设置</h1><p>管理业务空间成员和业务系统调用用的 API Token。</p></div></div>
       <div className="seg" style={{ marginBottom: 16 }}>
         <button className={tab === 'members' ? 'active' : ''} onClick={() => setParams({ tab: 'members' })}><Users size={14} />成员</button>
         <button className={tab === 'tokens' ? 'active' : ''} onClick={() => setParams({ tab: 'tokens' })}><KeyRound size={14} />API Token</button>
+        <button className={tab === 'account' ? 'active' : ''} onClick={() => setParams({ tab: 'account' })}><KeyRound size={14} />账号与密码</button>
       </div>
-      {tab === 'members' ? <MembersView /> : <TokensView />}
+      {tab === 'account' ? <AccountView /> : tab === 'members' ? <MembersView /> : <TokensView />}
     </div>
   );
+}
+
+function AccountView() {
+  const { me } = useAuth();
+  const navigate = useNavigate();
+  const [email, setEmail] = useState(me?.user?.email ?? '');
+  const [current, setCurrent] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  return <form className="card" style={{ maxWidth: 560, padding: 24 }} onSubmit={async (event) => {
+    event.preventDefault();
+    if (password !== confirmation) { setError('两次输入的新密码不一致'); return; }
+    setBusy(true); setError('');
+    try {
+      await apiFetch('/auth/me/credentials', { method: 'PUT', body: JSON.stringify({ email: email.trim(), current_password: current, ...(password ? { new_password: password } : {}) }) });
+      setCurrent(''); setPassword(''); setConfirmation('');
+      setAccessToken(null);
+      // Updating the authenticated context also clears cached account details.
+      window.dispatchEvent(new Event('fde-session-expired'));
+      navigate('/login', { replace: true, state: { email: email.trim(), credentialsUpdated: true } });
+    } catch (caught) { setError(errorMessage(caught)); } finally { setBusy(false); }
+  }}>
+    <h2 style={{ marginBottom: 12 }}>修改登录账号与密码</h2>
+    <p className="faint" style={{ marginBottom: 16 }}>修改后所有登录会话将退出，知识库、应用和模型配置会保留。仅修改邮箱时，新密码可留空。</p>
+    {error ? <Notice tone="error">{error}</Notice> : null}
+    <Field label="登录邮箱" required><input aria-label="登录邮箱" className="input" type="email" autoComplete="username" required maxLength={320} value={email} onChange={(event) => setEmail(event.target.value)} /></Field>
+    <Field label="当前密码" required><input aria-label="当前密码" className="input" type="password" autoComplete="current-password" required maxLength={256} value={current} onChange={(event) => setCurrent(event.target.value)} /></Field>
+    <Field label="新密码" hint="8–256 位；留空则沿用当前密码"><input aria-label="新密码" className="input" type="password" autoComplete="new-password" minLength={8} maxLength={256} value={password} onChange={(event) => setPassword(event.target.value)} /></Field>
+    <Field label="确认新密码"><input aria-label="确认新密码" className="input" type="password" autoComplete="new-password" required={!!password} maxLength={256} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} /></Field>
+    <button className="btn primary" disabled={busy || !current || (!password && email.trim().toLowerCase() === me?.user?.email)}>{busy ? <Spinner /> : null}保存并重新登录</button>
+  </form>;
 }
 
 function MembersView() {

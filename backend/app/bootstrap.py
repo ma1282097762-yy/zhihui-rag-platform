@@ -17,7 +17,10 @@ async def bootstrap_defaults(session_factory: async_sessionmaker[AsyncSession] =
             workspace = Workspace(id=DEFAULT_WORKSPACE_ID, name="默认业务空间", slug="default")
             session.add(workspace)
         email = settings.bootstrap_admin_email.strip().lower()
-        user = await session.scalar(select(User).where(User.email == email))
+        # Keep the original administrator identity after a login email change.
+        user = await session.get(User, DEFAULT_USER_ID)
+        if not user:
+            user = await session.scalar(select(User).where(User.email == email))
         if not user:
             user_values = {
                 "email": email,

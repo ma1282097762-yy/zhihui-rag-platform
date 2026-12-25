@@ -31,7 +31,7 @@ export function ChatRunPage() {
   const manifest = published.manifest;
 
   return (
-    <div className="sub-layout">
+    <div className="sub-layout chat-run-layout">
       <aside className="sub-side" style={{ width: 248 }}>
         <Link className="back" to="/workbench"><ArrowLeft size={14} />工作台</Link>
         <div className="row" style={{ padding: '0 6px 12px', alignItems: 'flex-start' }}>

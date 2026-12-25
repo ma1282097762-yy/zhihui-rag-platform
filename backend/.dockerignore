@@ -6,3 +6,6 @@ tests/
 data/
 **/__pycache__/
 **/*.py[cod]
+
+.venv-v2/
+.env
